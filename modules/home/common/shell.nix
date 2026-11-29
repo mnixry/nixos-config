@@ -66,6 +66,11 @@
       direnv.disabled = false;
       git_branch.disabled = true;
       git_status.disabled = true;
+      mise = {
+        disabled = false;
+        healthy_symbol = "";
+        unhealthy_symbol = "✗ ";
+      };
       shell.disabled = false;
     };
   };
@@ -74,15 +79,25 @@
     enable = true;
     package = pkgs.mise-bin;
     mutableSettings = true;
+    globalConfig.settings = {
+      activate_shims = false;
+      not_found_auto_install = false;
+      paranoid = [ "config" ];
+    };
+  };
+
+  xdg.configFile."mise/miserc.toml".source = (pkgs.formats.toml { }).generate "miserc.toml" {
+    override_tool_versions_filenames = [ "none" ];
   };
 
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;
-    mise = {
-      enable = true;
-      inherit (config.programs.mise) package;
-    };
+    stdlib = ''
+      use_mise() {
+        direnv_load ${lib.getExe config.programs.mise.package} direnv exec
+      }
+    '';
   };
 
   programs.atuin = {
