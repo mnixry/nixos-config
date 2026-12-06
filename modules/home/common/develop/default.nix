@@ -24,7 +24,8 @@
       # Container & Cloud Native tools
       dive
       skopeo
-      hadolint
+      # GHC 9.12 bounds failure on unstable: https://github.com/NixOS/nixpkgs/issues/594855
+      pkgsStable.hadolint
       yamlfmt
       kubectl
       kubernetes-helm

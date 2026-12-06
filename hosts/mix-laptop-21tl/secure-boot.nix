@@ -9,7 +9,8 @@
   imports = [ inputs.lanzaboote.nixosModules.lanzaboote ];
   environment.systemPackages = with pkgs; [
     sbctl
-    refind
+    # Removed from unstable: https://github.com/NixOS/nixpkgs/pull/593150
+    pkgsStable.refind
   ];
 
   boot = {
