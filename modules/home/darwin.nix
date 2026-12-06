@@ -18,6 +18,9 @@
       lark-cli
     ])
     ++ (with pkgs.brewCasks; [
+      aerial
+      radix
+
       kate
       alt-tab
       bitwarden
