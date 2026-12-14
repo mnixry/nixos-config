@@ -34,6 +34,7 @@
       # Database tools
       duckdb
       sqlite
+      pgcli
 
       # Observability tools
       bendsql

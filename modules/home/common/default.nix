@@ -9,28 +9,6 @@
 let
   inherit (pkgs.stdenv.hostPlatform) system;
   username = host.user.name;
-
-  addPlatformCompat =
-    stdenv:
-    stdenv
-    // {
-      inherit (stdenv.hostPlatform) isDarwin isLinux;
-      override = args: addPlatformCompat (stdenv.override args);
-    };
-
-  # Bypass deprecated platform checks in pwndbg's flake-level package wiring.
-  # Its package stack still expects these compatibility values in callPackage.
-  pwndbg = import "${inputs.pwndbg}/nix/pwndbg.nix" {
-    pkgs = pkgs.extend (
-      _: prev: {
-        stdenv = addPlatformCompat prev.stdenv;
-      }
-    );
-    inputs = inputs.pwndbg.inputs // {
-      self = inputs.pwndbg;
-    };
-    groups = [ "gdb" ];
-  };
 in
 {
   imports = extraLibs.scanPaths ./.;
@@ -91,6 +69,7 @@ in
       nix-eval-jobs
       nix-fast-build
       colmena
+      niks3
 
       # productivity
       hugo
@@ -127,8 +106,28 @@ in
       mcp-remote
     ])
     ++ [
-      pwndbg
-      inputs.niks3.packages.${system}.default
+      (
+        let
+          addPlatformCompat =
+            stdenv:
+            stdenv
+            // {
+              inherit (stdenv.hostPlatform) isDarwin isLinux;
+              override = args: addPlatformCompat (stdenv.override args);
+            };
+        in
+        import "${inputs.pwndbg}/nix/pwndbg.nix" {
+          pkgs = pkgs.extend (
+            _: prev: {
+              stdenv = addPlatformCompat prev.stdenv;
+            }
+          );
+          inputs = inputs.pwndbg.inputs // {
+            self = inputs.pwndbg;
+          };
+          groups = [ "gdb" ];
+        }
+      )
     ];
 
   home.stateVersion = host.homeStateVersion;

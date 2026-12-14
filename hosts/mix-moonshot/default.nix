@@ -7,8 +7,8 @@ in
 {
   class = "darwin";
   system = "aarch64-darwin";
-  stateVersion = 5;
-  homeStateVersion = "26.05";
+  stateVersion = 7;
+  homeStateVersion = "26.11";
 
   user.name = "mix";
 

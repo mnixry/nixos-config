@@ -7,8 +7,8 @@ in
 {
   class = "nixos";
   system = "x86_64-linux";
-  stateVersion = "26.05";
-  homeStateVersion = "26.05";
+  stateVersion = "26.11";
+  homeStateVersion = "26.11";
 
   user = {
     name = "mix";

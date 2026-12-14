@@ -118,6 +118,7 @@ in
     configPath = ".mozilla/firefox";
   }
   // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+    configPath = "Library/Application Support/Firefox";
     darwinDefaultsId = "org.mozilla.firefoxdeveloperedition";
   };
 
