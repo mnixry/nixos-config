@@ -6,7 +6,7 @@
 }:
 runCommandLocal "anthropic-prefixes"
   {
-    outputHash = "sha256-dkhpu2XU86HNEInn3Q2a/r4xkNhy44ySCCt25RUpgQI=";
+    outputHash = "sha256-HBxKhkNP8ZhOWs1QSGfUNNkb6X4P8cAjtZUxbdwGDcQ=";
     nativeBuildInputs = [
       cacert
       curl
