@@ -11,6 +11,17 @@ def service [key: string] {
     }
 }
 
+def dns-servers [key: string] {
+    sc [$"show ($key)/DNS"]
+    | lines
+    | str trim
+    | skip until {|line| $line == 'ServerAddresses : <array> {'}
+    | skip 1
+    | take until {|line| $line == '}'}
+    | parse --regex '^[0-9]+\s*:\s*(?<addr>\S+)$'
+    | get addr
+}
+
 def scope-corplink [] {
     for file in (glob '/usr/local/corplink/vpn.utun*.conf') {
         let vpn = try {
@@ -32,14 +43,34 @@ def scope-corplink [] {
         if not $active { continue }
 
         let rank = (service $key).PrimaryRank?
-        if $rank == null or $rank == 'Scoped' { continue }
-
-        # Corplink's Never rank scopes only the default; Scoped covers every route.
-        sc [$"get ($key)" 'd.add PrimaryRank Scoped' $"set ($key)"] | ignore
-        if (service $key).PrimaryRank? != 'Scoped' {
-            error make {msg: $"Failed to scope Corplink service ($tun)"}
+        if $rank != null and $rank != 'Scoped' {
+            # Corplink's Never rank scopes only the default; Scoped covers every route.
+            sc [$"get ($key)" 'd.add PrimaryRank Scoped' $"set ($key)"] | ignore
+            if (service $key).PrimaryRank? != 'Scoped' {
+                error make {msg: $"Failed to scope Corplink service ($tun)"}
+            }
+            print $"Corplink ($tun): Scoped"
         }
-        print $"Corplink ($tun): Scoped"
+
+        # Corplink registers loopback DNS on utun*; ::1 bound to utun* blackholes, and all DNS should go via mihomo TUN.
+        let servers = dns-servers $key
+        let keep = $servers | where {|addr| not (($addr | str starts-with '127.') or $addr == '::1')}
+        if ($servers | is-not-empty) and ($keep != $servers) {
+            if ($keep | is-empty) {
+                sc [$"remove ($key)/DNS"] | ignore
+            } else {
+                sc [
+                    $"get ($key)/DNS"
+                    $"d.add ServerAddresses * ($keep | str join ' ')"
+                    $"set ($key)/DNS"
+                ] | ignore
+            }
+            if (dns-servers $key) != $keep {
+                error make {msg: $"Failed to strip loopback DNS from Corplink ($tun)"}
+            }
+            let after = if ($keep | is-empty) { 'removed' } else { $keep | str join ',' }
+            print $"Corplink ($tun): DNS ($servers | str join ',') -> ($after)"
+        }
     }
 }
 
@@ -61,7 +92,7 @@ def main [] {
             loop {
                 # Subscribe before scanning; n.wait blocks until the next change.
                 sc [
-                    'n.add ^State:/Network/Service/utun[0-9]+(/IPv4|/IPv6)?$ pattern'
+                    'n.add ^State:/Network/Service/utun[0-9]+(/IPv4|/IPv6|/DNS)?$ pattern'
                     'list ^State:/Network/Service/utun[0-9]+$'
                     'n.wait'
                 ]
