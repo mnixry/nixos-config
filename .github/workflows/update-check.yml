@@ -1,0 +1,25 @@
+name: Flake Lock Update Check
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: flake-update-check
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@main
+      - uses: ./.github/actions/setup-nix
+        with:
+          free-space: false
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Probe Flake Updates
+        run: ./.github/scripts/flake_update.py probe

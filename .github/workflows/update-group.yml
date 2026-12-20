@@ -1,0 +1,131 @@
+name: Flake Lock Update Group
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Input group to update
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - nixpkgs
+          - nixpkgs-nixos
+          - others
+concurrency:
+  group: flake-update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      updated: ${{ steps.update-lock.outputs.updated }}
+      parent_sha: ${{ steps.update-lock.outputs.parent_sha }}
+    steps:
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-nix
+        with:
+          free-space: false
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Update Flake Lock
+        id: update-lock
+        run: ./.github/scripts/flake_update.py update "${{ inputs.group }}" --out-dir "${{ runner.temp }}/update-patch"
+      - name: Upload Update Patch
+        if: steps.update-lock.outputs.updated == 'true'
+        uses: actions/upload-artifact@main
+        with:
+          name: update-patch-${{ inputs.group }}
+          path: ${{ runner.temp }}/update-patch
+          retention-days: 1
+  check:
+    needs: update
+    if: needs.update.outputs.updated == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 355
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - hostname: mix-laptop-21tl
+            os: ubuntu-latest
+            key: linux
+          - hostname: mix-moonshot
+            os: macos-latest
+            key: macos
+    outputs:
+      result-linux: ${{ steps.build-outcome.outputs.result-linux }}
+      result-macos: ${{ steps.build-outcome.outputs.result-macos }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@main
+        with:
+          name: update-patch-${{ inputs.group }}
+          path: ${{ runner.temp }}/update-patch
+      - name: Apply Patch
+        run: |
+          git reset --hard "${{ needs.update.outputs.parent_sha }}"
+          git -c user.name="github-actions[bot]" \
+            -c user.email="github-actions[bot]@users.noreply.github.com" \
+            am "${{ runner.temp }}/update-patch/update.patch"
+      - uses: ./.github/actions/setup-nix
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./.github/actions/nixos-build
+        id: build
+        continue-on-error: true
+        timeout-minutes: 330
+        with:
+          hostname: ${{ matrix.hostname }}
+          niks3-server-url: ${{ secrets.NIKS3_SERVER_URL }}
+      - name: Write Build Outcome
+        id: build-outcome
+        if: always()
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          KEY: ${{ matrix.key }}
+        run: echo "result-${KEY}=${BUILD_OUTCOME}" >> "$GITHUB_OUTPUT"
+  finalize:
+    needs: [update, check]
+    if: ${{ always() && needs.update.outputs.updated == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@main
+        with:
+          name: update-patch-${{ inputs.group }}
+          path: ${{ runner.temp }}/update-patch
+      - uses: ./.github/actions/setup-nix
+        with:
+          free-space: false
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Finalize Update
+        run: |
+          ./.github/scripts/flake_update.py finalize \
+            --patch-dir "${{ runner.temp }}/update-patch" \
+            --out-dir "${{ runner.temp }}/update-result" \
+            --linux "${{ needs.check.outputs.result-linux }}" \
+            --macos "${{ needs.check.outputs.result-macos }}" \
+            --check-result "${{ needs.check.result }}"
+      - name: Upload Update Result
+        if: always()
+        uses: actions/upload-artifact@main
+        with:
+          name: update-result-${{ inputs.group }}
+          path: ${{ runner.temp }}/update-result
+          retention-days: 30
+          if-no-files-found: warn
