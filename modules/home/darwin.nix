@@ -42,6 +42,14 @@
       }))
     ]);
 
+  launchd.agents.snipaste = {
+    enable = true;
+    config = {
+      Program = "${pkgs.brewCasks.snipaste}/Applications/Snipaste.app/Contents/MacOS/Snipaste";
+      RunAtLoad = true;
+    };
+  };
+
   # Home Manager defaults to macOS's built-in man on Darwin. Use mandoc so
   # both man and the bat-extras batman wrapper can resolve Nix manual pages.
   programs.man = {
