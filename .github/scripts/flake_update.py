@@ -198,6 +198,10 @@ class UpdateResult(BaseModel):
     def blocks(self, targets: dict[str, str], base: str) -> bool:
         return self.status == "failed" and self.targets == targets and self.base == base
 
+    def failure_summary(self) -> str:
+        targets = ", ".join(f"{name}@{rev[:7]}" for name, rev in sorted(self.targets.items()))
+        return f"• {self.group} (linux={self.linux}, macos={self.macos}): {targets}\n  {self.run_url}"
+
 
 class Artifact(BaseModel):
     id: int
@@ -271,6 +275,16 @@ class GitHub:
         with zipfile.ZipFile(io.BytesIO(archive.content)) as zf:
             return UpdateResult.model_validate_json(zf.read("result.json"))
 
+    def known_failures(self, exclude: str) -> list[UpdateResult]:
+        failures = []
+        for group in GROUPS:
+            if group == exclude:
+                continue
+            result = self.latest_result(group)
+            if result and result.status == "failed":
+                failures.append(result)
+        return failures
+
     def dispatch(self, group: str, ref: str = "main") -> None:
         resp = self.session.post(
             f"{self.api_base}/repos/{self.repo}/actions/workflows/{WORKER_WORKFLOW}/dispatches",
@@ -337,12 +351,19 @@ def cmd_update(group: str, out_dir: Path) -> None:
 
     parent_lock = FlakeLock.model_validate_json(run("git", "show", f"{parent_sha}:flake.lock"))
     body = parent_lock.format_diff(new_lock)
+    if group != "all":
+        failures = GitHub().known_failures(exclude=group)
+        if failures:
+            details = "\n".join(f.failure_summary() for f in failures)
+            body += f"\n\nKnown failures in other groups:\n{details}"
+        else:
+            body += "\n\nKnown failures in other groups: none"
     timestamp = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    subject = f"{MAINTENANCE_PREFIX} {timestamp} [skip ci]"
+    subject = f"{MAINTENANCE_PREFIX} {timestamp}"
 
     out_dir.mkdir(parents=True, exist_ok=True)
     msg_file = out_dir / "COMMIT_MSG"
-    msg_file.write_text(f"{subject}\n\n{body}\n", encoding="utf-8")
+    msg_file.write_text(f"{subject}\n\n{body}\n\n[skip ci]\n", encoding="utf-8")
 
     run("git", "config", "user.name", BOT_NAME)
     run("git", "config", "user.email", BOT_EMAIL)
