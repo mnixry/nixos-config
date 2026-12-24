@@ -8,7 +8,7 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "mise-bin";
-  version = "2026.11.10";
+  version = "2026.12.16";
 
   src = finalAttrs.passthru.sources.${stdenvNoCC.hostPlatform.system};
 
@@ -37,19 +37,19 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   passthru.sources = {
     "x86_64-linux" = fetchurl {
       url = "https://github.com/jdx/mise/releases/download/v${finalAttrs.version}/mise-v${finalAttrs.version}-linux-x64.tar.xz";
-      hash = "sha256-2vD42IVroQF7h2AZbEzb0qPGqlVIOe7tMcOJ7CLYZHk=";
+      hash = "sha256-84MLLfurC3zyyCcsfDqxugl45v7g4j009nTdkDt/1L8=";
     };
     "aarch64-linux" = fetchurl {
       url = "https://github.com/jdx/mise/releases/download/v${finalAttrs.version}/mise-v${finalAttrs.version}-linux-arm64.tar.xz";
-      hash = "sha256-+XsYF5VOXYGvSJqKbLunoSGy+0sd2vsWml4byA5cOBA=";
+      hash = "sha256-0KIq+30r5yy963lt/l3pLEGo0lFdN/z+6kXnqFxu0po=";
     };
     "x86_64-darwin" = fetchurl {
       url = "https://github.com/jdx/mise/releases/download/v${finalAttrs.version}/mise-v${finalAttrs.version}-macos-x64.tar.xz";
-      hash = "sha256-OZi7F6ithW47IqNerNbXC7aUjRFV4+qOsy+VOysDP6w=";
+      hash = "sha256-Co90v1Ltr5ZfQXY4dFyiMvwUSFpGjHGIgQ8PDz19rtI=";
     };
     "aarch64-darwin" = fetchurl {
       url = "https://github.com/jdx/mise/releases/download/v${finalAttrs.version}/mise-v${finalAttrs.version}-macos-arm64.tar.xz";
-      hash = "sha256-JAUt9HAVtRHsJss22m42mCzB84CKyKXMFhGjUeA5+j0=";
+      hash = "sha256-DB1Ij4hosi/rQfXiRkAtbGKG7WYK8OubPQmQMBYCeYA=";
     };
   };
 
